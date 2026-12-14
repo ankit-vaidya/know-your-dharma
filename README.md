@@ -97,6 +97,7 @@ ruff check .
 
 ```text
 backend/          FastAPI app (api, core, db, models, schemas, services) + Alembic migrations
+site/             Static public site for knowyourdharma.in (deployed to GitHub Pages from main)
 frontend/         Next.js web app (planned)
 ingestion/        Extraction, OCR and parsing pipeline (planned)
 workers/          Background workers (planned)
