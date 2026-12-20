@@ -153,7 +153,7 @@ Migrations must be backward-compatible with the previous release: expand → mig
 
 - Put source PDFs in `data-sources/`. It is git-ignored except `.gitkeep`, and `*.pdf` is ignored everywhere.
 - Treat everything there as **potentially copyrighted** (PRD §48). Use it for development and evaluation only.
-- Investigation scripts live in `scripts/` (e.g. `inspect_chanakya_pdf.py`, `inspect_chanakya_font.py`, `extract_chanakya_bytes.py`, `test_gita_decoder.py`). Code that graduates to production moves into `ingestion/`, gets tests, and gets a pipeline version.
+- One-off investigation scripts live in `scripts/`. Code that graduates to production moves into `ingestion/`, gets tests, and gets a pipeline version.
 - Font binaries extracted for analysis (`*.bin`) are git-ignored. Do not commit them.
 
 ---

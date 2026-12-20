@@ -1620,7 +1620,7 @@ Embeddings ──► Rights/visibility tagging ──► Qdrant (versioned colle
 ## Phase 4 — OCR & Document Intelligence
 
 - PDF processing and per-page classification
-- Legacy-font (Chanakya etc.) decoding *(in progress)*
+- Legacy-font (Chanakya etc.) decoding
 - OpenCV
 - Sanskrit/Hindi OCR
 - Layout detection

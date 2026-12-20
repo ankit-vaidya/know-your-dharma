@@ -16,7 +16,7 @@ The PRD defines *what* the platform must do and *why*. This document describes *
 | FastAPI backend skeleton, health endpoints | ✅ Implemented |
 | Keycloak OIDC token validation, `/auth/me`, realm-role RBAC dependency | ✅ Implemented |
 | Scripture data model + Alembic migrations | ✅ Implemented |
-| Legacy-font (Chanakya) PDF investigation scripts | 🟡 In progress (`scripts/`) |
+| Legacy-font (Chanakya) text extraction | ⬜ Planned |
 | MinIO object storage | ⬜ Planned |
 | Ingestion workers (Celery) | ⬜ Planned |
 | OCR pipeline | ⬜ Planned |
@@ -241,7 +241,7 @@ Properties:
 - **Idempotent and resumable.** Each work unit is keyed by `(file_hash, page, pipeline_version)`, so a retry never duplicates verses or vectors.
 - **Page-level state.** One bad page cannot fail a whole volume; the document goes to `PARTIALLY_FAILED`.
 - **Provenance.** Every text record points to its document, page, bounding box and extraction run.
-- **Legacy fonts.** The `scripts/inspect_chanakya_*` and `extract_chanakya_bytes.py` scripts are the investigation for the first mapping table. Production mapping tables will live in `ingestion/`, be versioned, and have their own unit tests.
+- **Legacy fonts.** Glyph→Unicode mapping tables will live in `ingestion/`, be versioned, and have their own unit tests.
 
 ---
 
