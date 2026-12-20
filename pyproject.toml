@@ -1,0 +1,27 @@
+[project]
+name = "know-your-dharma"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = ["know-your-dharma-backend"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4,<9.0",
+    "pytest-asyncio>=1.1,<2.0",
+    "httpx>=0.28,<1.0",
+    "ruff>=0.12,<1.0",
+]
+
+[tool.uv]
+package = false            # the root is only a workspace, not something to install
+default-groups = ["dev"]
+
+[tool.uv.workspace]
+members = ["backend"]      # add ingestion, workers and so on here once they get their own pyproject.toml
+
+[tool.uv.sources]
+know-your-dharma-backend = { workspace = true }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]         # keeps `import backend.app` working however pytest is started
+testpaths = ["tests"]
