@@ -92,3 +92,9 @@ class Edition(Base):
     verse_contents: Mapped[list["VerseContent"]] = relationship(
         back_populates="edition",
     )
+
+    rights: Mapped["EditionRights | None"] = relationship(
+        back_populates="edition",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )

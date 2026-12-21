@@ -75,10 +75,9 @@ cp .env.example .env              # fill in strong passwords
 docker compose up -d
 
 # 3. Backend
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -e "./backend[dev]"
-alembic upgrade head
-uvicorn backend.app.main:app --reload --port 8000
+uv sync                           # needs uv: https://docs.astral.sh/uv/
+uv run alembic upgrade head
+uv run uvicorn backend.app.main:app --reload --port 8000
 
 # 4. Check
 curl http://localhost:8000/api/v1/health
@@ -89,8 +88,8 @@ The one-time Keycloak database and realm setup, along with tests, migrations and
 ### Run tests
 
 ```bash
-python -m pytest
-ruff check .
+uv run python -m pytest
+uv run ruff check .
 ```
 
 ## Repository Structure
