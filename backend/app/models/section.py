@@ -44,9 +44,11 @@ class Section(Base):
         nullable=False,
     )
 
+    # Canonical reference, e.g. "BG.2" or "MBH.1.9" (PRD §9.1). Unique across the platform.
     reference: Mapped[str] = mapped_column(
         String(255),
         nullable=False,
+        unique=True,
         index=True,
     )
 

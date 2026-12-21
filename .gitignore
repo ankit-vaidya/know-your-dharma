@@ -101,3 +101,4 @@ Thumbs.db
 *.bin
 *.safetensors
 *.gguf
+*.egg-info/

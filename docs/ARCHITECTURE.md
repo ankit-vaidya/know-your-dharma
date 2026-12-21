@@ -1,7 +1,7 @@
 # Know Your Dharma: Architecture
 
 **Status:** Living document. It describes the current implementation and the target architecture.  
-**Last updated:** 2026-12-14  
+**Last updated:** 2026-12-21  
 **Related:** [PRD](PRD.md) · [SECURITY](SECURITY.md) · [DEVELOPMENT](DEVELOPMENT.md)
 
 The PRD defines *what* the platform must do and *why*. This document describes *how* it is built. When the two conflict, the PRD wins and this document is updated to match.
@@ -16,7 +16,8 @@ The PRD defines *what* the platform must do and *why*. This document describes *
 | FastAPI backend skeleton, health endpoints | ✅ Implemented |
 | Keycloak OIDC token validation, `/auth/me`, realm-role RBAC dependency | ✅ Implemented |
 | Scripture data model + Alembic migrations | ✅ Implemented |
-| Legacy-font (Chanakya) PDF investigation scripts | 🟡 In progress (`scripts/`) |
+| Canonical references (`services/references.py`), verse labels, edition rights table | 🟡 Code and unit tests done; migration `5c2e8b1f4a7d` not yet run against PostgreSQL |
+| Legacy-font (Chanakya) text extraction | ⬜ Planned |
 | MinIO object storage | ⬜ Planned |
 | Ingestion workers (Celery) | ⬜ Planned |
 | OCR pipeline | ⬜ Planned |
@@ -25,6 +26,18 @@ The PRD defines *what* the platform must do and *why*. This document describes *
 | Next.js frontend | ⬜ Planned |
 | Observability stack | ⬜ Planned |
 | Production deployment | ⬜ Planned |
+
+### Pending environment work
+
+No development machine currently has Docker (a workstation was factory-reset on 2026-12). Until it is reinstalled, work continues on code that needs no running services. Do these once Docker Desktop (WSL2 backend) is back, following [DEVELOPMENT.md](DEVELOPMENT.md) §3:
+
+1. `wsl --install`, then install Docker Desktop and run `docker compose up -d`.
+2. Recreate the Keycloak realm, roles, clients and test user (DEVELOPMENT.md §3.3–3.4). Export the realm to `infrastructure/keycloak/realm-export.json` this time, so the next rebuild is one command.
+3. Verify the migrations: `uv run alembic upgrade head`, `uv run alembic downgrade -1`, `uv run alembic upgrade head`.
+4. Check `GET /api/v1/health/database` and the other health endpoints.
+5. Run the scripture loader against the database for the first time.
+
+Remove this section when it is done.
 
 ---
 
@@ -120,6 +133,7 @@ erDiagram
     SOURCE ||--o{ DOCUMENT : "provides"
     EDITION ||--o{ DOCUMENT : "physical files"
     EDITION ||--o{ VERSE_CONTENT : "text of"
+    EDITION ||--o| EDITION_RIGHTS : "governed by"
     SECTION ||--o{ SECTION : "parent of"
     SECTION ||--o{ VERSE : "contains"
     VERSE ||--o{ VERSE_CONTENT : "rendered as"
@@ -129,6 +143,8 @@ erDiagram
         uuid id
         string name
         string slug
+        string code
+        string numbering_system
         string tradition
     }
     SOURCE {
@@ -147,6 +163,14 @@ erDiagram
         string publisher
         string edition_identifier
     }
+    EDITION_RIGHTS {
+        uuid edition_id
+        string rights_status
+        string licence
+        string display_policy
+        bool page_image_allowed
+        string attribution_text
+    }
     SECTION {
         uuid id
         uuid parent_id
@@ -159,6 +183,8 @@ erDiagram
     VERSE {
         uuid id
         int verse_number
+        string verse_label
+        string recension
         string reference
         int sort_order
     }
@@ -197,6 +223,8 @@ Key design choices:
 
 - **Generic hierarchy.** `sections` is self-referencing and has a `section_type`, so each scripture keeps its own divisions (Parva/Adhyaya, Kanda/Sarga, Chapter).
 - **Verse vs. content.** A `verse` is the canonical unit. Its text lives in `verse_contents`, which is unique per `(verse, edition, content_type, language)`. Different translations of the same verse therefore stay linked (PRD §10).
+- **Canonical references.** `scriptures.code` + the section path + the verse label form the reference (`BG.2.47`, `MBH.1.9.5+1`). Section and verse references are unique, and every reference is built by `services/references.py`. `verses.verse_label` is `"5"` for a numbered verse and `"5+1"` for an unnumbered one; `verse_number` keeps the integer part for sorting, and a check constraint keeps the two consistent. `verses.recension` marks verses outside the main text (PRD §9.2).
+- **Rights are explicit.** `edition_rights` defaults to `pending` / display `none`, so nothing is public until someone records a decision (PRD §48).
 - **Volumes belong to documents, not scriptures.** How a publisher splits a work into volumes is a property of the physical files.
 - **Users mirror Keycloak.** `users.keycloak_user_id` = the token's `sub`. The row is created just in time on first authenticated request (`services/users.get_or_create_user`).
 
@@ -204,7 +232,7 @@ Key design choices:
 
 See PRD §20 for the full list. The most architecturally significant are:
 
-- `edition_rights`: rights status and display policy; enforced at query time (PRD §48)
+- Rights enforcement at query time, using `edition_rights` (PRD §48.3)
 - `verse_concordance`: edition-native ↔ canonical references (PRD §9.2)
 - `document_pages` and `extraction_runs`: per-page state and pipeline provenance
 - `content_revisions` and `review_tasks`: editorial workflow (PRD §51)
@@ -241,7 +269,7 @@ Properties:
 - **Idempotent and resumable.** Each work unit is keyed by `(file_hash, page, pipeline_version)`, so a retry never duplicates verses or vectors.
 - **Page-level state.** One bad page cannot fail a whole volume; the document goes to `PARTIALLY_FAILED`.
 - **Provenance.** Every text record points to its document, page, bounding box and extraction run.
-- **Legacy fonts.** The `scripts/inspect_chanakya_*` and `extract_chanakya_bytes.py` scripts are the investigation for the first mapping table. Production mapping tables will live in `ingestion/`, be versioned, and have their own unit tests.
+- **Legacy fonts.** Glyph→Unicode mapping tables will live in `ingestion/`, be versioned, and have their own unit tests.
 
 ---
 
@@ -350,7 +378,7 @@ Significant decisions are recorded in `docs/adr/NNNN-title.md` (context → deci
 | 0001 | PostgreSQL is the system of record; Qdrant is a rebuildable index |
 | 0002 | Keycloak for identity (OIDC), with roles in realm roles |
 | 0003 | Generic `sections` hierarchy instead of fixed volume/chapter tables |
-| 0004 | Canonical reference format `CODE.div…verse` plus a concordance table |
-| 0005 | Legacy-font decoding is preferred over OCR for digital PDFs |
+| 0004 | Canonical reference format `CODE.div…verse`, `+k` labels for unnumbered verses, plus a concordance table |
+| 0005 | Legacy-font decoding and glyph-map repair are preferred over OCR for digital PDFs |
 | 0006 | Self-hosted Langfuse instead of LangSmith |
 | 0007 | Blue/green Qdrant collections for re-embedding |

@@ -22,6 +22,7 @@
 | Version | Date | Summary |
 |---|---|---|
 | 1.0 | 2026-08 | Initial foundation PRD. |
+| 1.2 | 2026-12-21 | Added a fourth extraction path for Unicode fonts with broken glyph mapping (§8). Added verse labels (`5+1`) and recension marking for unnumbered verses (§9.1, §9.2), based on a survey of the Gita Press Mahabharata and Ramayana PDFs. Recorded the Bhagavad Gita canonical numbering (§9.2). |
 | 1.1 | 2026-12-14 | Added sections on content rights, privacy, responsible AI, editorial governance, public web presence, hosting and cost, non-functional requirements, operations, user stories, metrics, positioning, launch plan and open questions (§48–§62). Added a legacy-font extraction path, a canonical reference/concordance spec, review states, and anonymous read access. Aligned the data model with the implemented schema. Replaced LangSmith with self-hosted Langfuse. Moved workstation details to DEVELOPMENT.md. |
 
 ### Requirement Language
@@ -328,13 +329,16 @@ State transitions must be recorded per document and per page so that ingestion c
 
 # 8. Text Extraction & OCR Requirements
 
-The platform must support three kinds of PDF, and must route each page to the right extraction path:
+The platform must support four kinds of PDF, and must route each page to the right extraction path:
 
 | PDF type | Detection signal | Extraction path |
 |---|---|---|
 | Digital, Unicode | Extractable text that decodes to valid Devanagari/Latin Unicode | Direct text extraction (PyMuPDF) |
 | Digital, legacy font | Extractable text that is mojibake in Unicode; embedded fonts such as Chanakya, Kruti Dev or Walkman-Chanakya | Font-specific glyph→Unicode mapping, then normalisation |
+| Digital, Unicode font with broken glyph mapping | Text is in a Unicode font (e.g. Noto Sans Devanagari), but conjuncts and some vowel signs extract as Latin-1/Latin Extended characters because the PDF's ToUnicode map is incomplete | Font-specific glyph→Unicode repair table, then normalisation |
 | Scanned | No text layer, or only an image layer | OCR pipeline (below) |
+
+Example of the broken-glyph-mapping case: the Gita Press Mahabharata PDFs (PDF-XChange, Noto Sans Devanagari) render correctly, but `श्लोक` extracts as `Ȏोक` and `प्रकार` as `Ēकार`. Simple letters are correct Unicode; only the conjunct and ligature glyphs need repair. Repair tables follow the same rules as legacy-font mapping tables below.
 
 Many Hindi/Sanskrit publications are typeset in **legacy, non-Unicode fonts**. The text in these PDFs looks correct when rendered but extracts as Latin garbage. Converting them with a verified mapping table is usually far more accurate than OCR, so it must be attempted first. Each mapping table must:
 
@@ -392,6 +396,8 @@ The following must be tracked as separate quality categories in OCR evaluation (
 - Mixed Sanskrit verse and Hindi prose on the same page
 - Footnotes and variant readings
 - Faded or skewed scans
+- Two-column page layouts, where verse and translation run in parallel columns (e.g. the Gita Press Valmiki Ramayana scans)
+- Verses that span three or more lines, and translations numbered as ranges (`१७-१८`) that must not be mistaken for verse numbers
 
 ### Pipeline versioning
 
@@ -443,6 +449,9 @@ Rules:
 - Scripture codes are registered centrally and never reused.
 - References are used in URLs (e.g. `/gita/2/47`), citations, APIs and the vector payload.
 - A reference, once published, must never change meaning. If it is corrected, the old reference redirects.
+- Numbers have no leading zeros (`BG.2.47`, never `BG.02.47`), so each verse has exactly one spelling.
+- An **unnumbered verse** printed after verse *n* gets the label `<n>+<k>`, where *k* counts from 1: the first unnumbered verse after verse 5 of Mahabharata 1.9 is `MBH.1.9.5+1`. The suffixes `a`/`b` and `*` are not used, because in Indology `5ab` already means a half-verse (pādas a and b) and `*` marks the critical edition's star passages.
+- References are built and validated only through `backend/app/services/references.py`.
 
 (Earlier drafts wrote `BG-02-47`. The dot-separated form replaces it because it handles any depth of division.)
 
@@ -455,7 +464,13 @@ The platform must therefore:
 1. Choose one **canonical numbering system** per scripture, recorded in the scripture's metadata.
 2. Keep a **concordance table** that maps each edition's native reference to the canonical reference (one-to-one, one-to-many, or "not present").
 3. Show users the edition's native reference alongside the canonical one in citations.
-4. Never merge verses from different recensions silently.
+4. Never merge verses from different recensions silently. Each verse records its **recension**: empty for the main text, or a value such as `dakshinatya` for southern-recension verses, so search, citations and RAG can label or filter them.
+
+Observed in the source PDFs:
+
+- **Gita Press Mahabharata** prints southern-recension (दाक्षिणात्य) verses in parentheses, **without a number**, inside the main sequence. Each chapter's footer gives the count, e.g. "(दाक्षिणात्य अधिक पाठका १ श्लोक मिलाकर कुल २४ श्लोक हैं)": 23 numbered verses plus one unnumbered. Volume 1 alone has about 1,860 of them; the publisher's foreword gives 86,600 northern and 6,584 southern verses overall. These are stored as `<n>+<k>` verses with `recension = dakshinatya`.
+- **Gita Press Valmiki Ramayana** uses plain integer verse numbers within each sarga in the pages checked. Interpolated (प्रक्षिप्त) sargas, if present in the Uttara Kāṇḍa, are a section-level question and still need checking.
+- **Bhagavad Gita**: the canonical numbering is the standard 700-verse scheme. The extra verse some editions print at the start of chapter 13 ("prakṛtiṃ puruṣaṃ caiva…") is edition-specific: it is kept as that edition's content and mapped through the concordance, and never shifts canonical `BG.13.x` numbers.
 
 The concordance for each scripture must be approved by the editorial advisor (§51) before that scripture goes public.
 
@@ -823,7 +838,7 @@ scriptures        Canonical works (slug, tradition)
 sources           Where material came from (publisher/site/archive, licence)
 editions          A specific publication of a scripture (translator, commentator, publisher, language)
 sections          Recursive scripture hierarchy (section_type, number, reference, parent)
-verses            Canonical verse units (reference, verse_number)
+verses            Canonical verse units (reference, verse_number, verse_label, recension)
 verse_contents    Text of a verse per edition × content_type × language
 documents         Uploaded files (hash, storage URI, version)
 ingestion_jobs    Processing runs with counters and errors
@@ -1620,7 +1635,7 @@ Embeddings ──► Rights/visibility tagging ──► Qdrant (versioned colle
 ## Phase 4 — OCR & Document Intelligence
 
 - PDF processing and per-page classification
-- Legacy-font (Chanakya etc.) decoding *(in progress)*
+- Legacy-font (Chanakya etc.) decoding
 - OpenCV
 - Sanskrit/Hindi OCR
 - Layout detection
@@ -2017,7 +2032,7 @@ Every **Edition** must have a rights record before any of its content can be sho
 | `attribution_text` | Required credit line shown with every citation |
 | `decided_by`, `decided_at` | Who made the determination and when |
 
-The current `sources.license` free-text field must be migrated into this structured model.
+These fields live in the `edition_rights` table (one row per edition). The older `sources.license` free-text field must be migrated into it and then removed.
 
 ## 48.3 Enforcement
 
@@ -2405,6 +2420,8 @@ Each stage needs explicit go/no-go sign-off, recorded in the decision log (§61)
 | 2026-12-14 | MVP corpus limited to the Bhagavad Gita | Quality before breadth (§46) |
 | 2026-12-14 | Canonical reference format `CODE.div.verse` | Handles any depth of division; URL-friendly |
 | 2026-12-14 | Accounts restricted to users aged 18+ until a parental-consent flow exists | DPDP children's data requirements |
+| 2026-12-21 | Unnumbered verses get the label `<n>+<k>` (e.g. `MBH.1.9.5+1`) and record their recension | Gita Press Mahabharata prints southern-recension verses without numbers; `a`/`b` and `*` already mean other things in Indology (§9.1–9.2) |
+| 2026-12-21 | Bhagavad Gita canonical numbering is the 700-verse scheme; the extra verse at the start of chapter 13 in some editions is edition-specific | Keeps `BG.13.x` stable across editions (§9.2) |
 
 ---
 
