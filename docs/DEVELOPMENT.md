@@ -1,6 +1,6 @@
 # Development Guide
 
-**Last updated:** 2026-12-14  
+**Last updated:** 2026-12-21  
 **Related:** [README](../README.md) · [ARCHITECTURE](ARCHITECTURE.md) · [SECURITY](SECURITY.md)
 
 ---
@@ -93,14 +93,17 @@ To get a token for manual testing, run `python scripts/test_oidc.py`. It runs a 
 
 From the **repository root** (imports are rooted at `backend.app`):
 
-```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate    macOS/Linux/WSL: source .venv/bin/activate
-pip install -e "./backend[dev]"
+Python dependencies are managed with [uv](https://docs.astral.sh/uv/). The root `pyproject.toml` is a uv workspace with `backend` as a member, and `uv.lock` pins every version. `uv` installs Python 3.13 itself if needed (see `.python-version`).
 
-alembic upgrade head                                 # apply migrations
-uvicorn backend.app.main:app --reload --port 8000    # start the API
+```bash
+uv sync                                                     # create .venv, install backend + dev tools
+uv run alembic upgrade head                                 # apply migrations
+uv run uvicorn backend.app.main:app --reload --port 8000    # start the API
 ```
+
+- No need to activate `.venv`: `uv run` uses it.
+- Add a dependency with `uv add <pkg>` (run inside `backend/` for backend runtime dependencies) or `uv add --group dev <pkg>` for tooling. Always commit `uv.lock`.
+- Run `uv sync` after pulling.
 
 - API docs: `http://localhost:8000/docs`
 - Health: `GET /api/v1/health`, `/api/v1/health/database`, `/api/v1/health/redis`, `/api/v1/health/qdrant`
@@ -113,9 +116,9 @@ uvicorn backend.app.main:app --reload --port 8000    # start the API
 ### Tests and linting
 
 ```bash
-python -m pytest            # from repo root
-ruff check .
-ruff format .
+uv run python -m pytest     # from repo root
+uv run ruff check .
+uv run ruff format .
 ```
 
 Unit tests must not need running infrastructure: mock Keycloak, Redis and Qdrant, as `tests/test_rbac.py` does. Integration tests that do need it will be marked `@pytest.mark.integration`.
@@ -123,10 +126,11 @@ Unit tests must not need running infrastructure: mock Keycloak, Redis and Qdrant
 ### Database migrations
 
 ```bash
-alembic revision --autogenerate -m "short description"
+uv run alembic revision --autogenerate -m "short description"
 # review the generated file in backend/alembic/versions/ — autogenerate is not always right
-alembic upgrade head
-alembic downgrade -1        # verify the downgrade works too
+uv run alembic upgrade head
+uv run alembic downgrade -1        # verify the downgrade works too
+uv run alembic upgrade head --sql  # preview the SQL without a database
 ```
 
 Migrations must be backward-compatible with the previous release: expand → migrate data → contract in a later release.
@@ -155,6 +159,16 @@ Migrations must be backward-compatible with the previous release: expand → mig
 - Treat everything there as **potentially copyrighted** (PRD §48). Use it for development and evaluation only.
 - One-off investigation scripts live in `scripts/`. Code that graduates to production moves into `ingestion/`, gets tests, and gets a pipeline version.
 - Font binaries extracted for analysis (`*.bin`) are git-ignored. Do not commit them.
+
+### Known source files
+
+What a survey of a few pages of each file found (PRD §8, §9.2). Extend this table as files are examined.
+
+| File | Pages | Text layer | Extraction path | Numbering notes |
+|---|---|---|---|---|
+| `Mahabharata Volume 1.pdf` (… Volume 6) | 2,256 (Vol. 1) | Yes: Noto Sans Devanagari, but conjuncts extract as Latin characters (`Ȏोक` for श्लोक) | Glyph→Unicode repair table; check that one table fits all six volumes | Southern-recension verses are unnumbered and in parentheses; chapter footers give the count. Hindi translation is often numbered as ranges (`१—३`) |
+| `Valmiki Ramayan Part 1 Gita press.pdf` (and Part 2) | 944 (Part 1) | No: scanned images only | OCR with two-column layout detection; running headers give kāṇḍa and sarga | Plain integer verse numbers; some verses span three lines. Part 2 not yet checked for interpolated sargas |
+| `final_geeta.pdf` | 170 | Yes: Chanakya legacy fonts (regular, bold, italic) | Legacy-font mapping table | Gita: 700-verse canonical numbering |
 
 ---
 

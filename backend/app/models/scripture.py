@@ -27,6 +27,22 @@ class Scripture(Base):
         nullable=False,
     )
 
+    # Registered scripture code used in canonical references, e.g. "BG" in BG.2.47
+    # (PRD §9.1). Never reused, never changed once published.
+    code: Mapped[str] = mapped_column(
+        String(32),
+        unique=True,
+        index=True,
+        nullable=False,
+    )
+
+    # The canonical numbering system the references follow, e.g.
+    # "Gita Press vulgate, 700 verses" (PRD §9.2).
+    numbering_system: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
     tradition: Mapped[str | None] = mapped_column(
         String(255),
         nullable=True,
