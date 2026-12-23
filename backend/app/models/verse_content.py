@@ -15,6 +15,11 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
+# content_type values
+CONTENT_TYPE_MULA = "mula"  # the original-language verse text
+CONTENT_TYPE_SPEAKER_LINE = "speaker_line"  # e.g. "अर्जुन उवाच", as the edition prints it
+
+
 class VerseContent(Base):
     __tablename__ = "verse_contents"
 
