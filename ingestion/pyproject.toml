@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "know-your-dharma-ingestion"
+version = "0.1.0"
+description = "Source parsing and loading pipelines for Know Your Dharma"
+requires-python = ">=3.13,<3.14"
+
+dependencies = [
+    "know-your-dharma-backend",
+]
+
+[tool.uv.sources]
+know-your-dharma-backend = { workspace = true }
+
+# This folder *is* the `ingestion` package, so imports read `ingestion.gita…`
+# from the repository root, the same way the backend is imported as `backend.app`.
+[tool.setuptools]
+package-dir = { "ingestion" = "." }
+packages = ["ingestion", "ingestion.gita"]

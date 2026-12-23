@@ -346,7 +346,7 @@ Many Hindi/Sanskrit publications are typeset in **legacy, non-Unicode fonts**. T
 - Have its own test suite of known glyph sequences → expected Unicode
 - Fall back to OCR for any page whose decoded text fails validation (e.g. invalid conjunct sequences, a high rate of unknown glyphs)
 
-All extracted text must be normalised (Unicode NFC, consistent danda/double-danda, nukta and chandrabindu handling) before parsing.
+All extracted text must be normalised (Unicode NFC, consistent danda/double-danda, nukta and chandrabindu handling) before parsing. Encoding errors that are impossible in Sanskrit (for example a vowel sign straight after a virama, or `श्रृ` for `शृ`) are repaired at the same step, and every repair is recorded. Repairs never cover spelling or reading differences, which go to review.
 
 ### OCR pipeline (scanned pages)
 
@@ -470,7 +470,8 @@ Observed in the source PDFs:
 
 - **Gita Press Mahabharata** prints southern-recension (दाक्षिणात्य) verses in parentheses, **without a number**, inside the main sequence. Each chapter's footer gives the count, e.g. "(दाक्षिणात्य अधिक पाठका १ श्लोक मिलाकर कुल २४ श्लोक हैं)": 23 numbered verses plus one unnumbered. Volume 1 alone has about 1,860 of them; the publisher's foreword gives 86,600 northern and 6,584 southern verses overall. These are stored as `<n>+<k>` verses with `recension = dakshinatya`.
 - **Gita Press Valmiki Ramayana** uses plain integer verse numbers within each sarga in the pages checked. Interpolated (प्रक्षिप्त) sargas, if present in the Uttara Kāṇḍa, are a section-level question and still need checking.
-- **Bhagavad Gita**: the canonical numbering is the standard 700-verse scheme. The extra verse some editions print at the start of chapter 13 ("prakṛtiṃ puruṣaṃ caiva…") is edition-specific: it is kept as that edition's content and mapped through the concordance, and never shifts canonical `BG.13.x` numbers.
+- **Bhagavad Gita**: the canonical numbering is the standard 700-verse scheme. The extra verse some editions print at the start of chapter 13 ("prakṛtiṃ puruṣaṃ caiva…") is edition-specific: it is kept as that edition's content and mapped through the concordance, and never shifts canonical `BG.13.x` numbers. It is stored as `BG.13.0+1` (an unnumbered verse before verse 1) with recension `additional`.
+- **Speakers.** Each Gita verse records its speaker (Krishna, Arjuna, Sanjaya, Dhritarashtra), taken from the nearest preceding "… उवाच" line. Verse 1.28 counts as Sanjaya's, because "अर्जुन उवाच" falls between its halves. This gives the traditional totals of 574, 84, 41 and 1.
 
 The concordance for each scripture must be approved by the editorial advisor (§51) before that scripture goes public.
 

@@ -17,6 +17,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 # Recension values for verses that are not part of the main text of the canonical
 # numbering system (PRD §9.2). NULL means the main text.
 RECENSION_DAKSHINATYA = "dakshinatya"
+# A verse printed only in some editions, e.g. the verse before BG 13.1.
+RECENSION_ADDITIONAL = "additional"
 
 
 class Verse(Base):
@@ -69,6 +71,15 @@ class Verse(Base):
     recension: Mapped[str | None] = mapped_column(
         String(50),
         nullable=True,
+    )
+
+    # Who speaks the verse, as a stable key such as "krishna" or "arjuna". This is the
+    # speaker named by the nearest preceding speaker line ("अर्जुन उवाच"), carried
+    # forward, so a narrator quoting someone else keeps the narrator as speaker.
+    speaker: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
+        index=True,
     )
 
     # Canonical reference, e.g. "BG.2.47" or "MBH.1.9.5+1" (PRD §9.1).

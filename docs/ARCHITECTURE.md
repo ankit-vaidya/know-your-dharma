@@ -17,6 +17,7 @@ The PRD defines *what* the platform must do and *why*. This document describes *
 | Keycloak OIDC token validation, `/auth/me`, realm-role RBAC dependency | ✅ Implemented |
 | Scripture data model + Alembic migrations | ✅ Implemented |
 | Canonical references (`services/references.py`), verse labels, edition rights table | 🟡 Code and unit tests done; migration `5c2e8b1f4a7d` not yet run against PostgreSQL |
+| Bhagavad Gita Sanskrit loader (`ingestion/gita`, gita/gita source), verse speakers, GRETIL cross-check | 🟡 Parse step and cross-check done and tested on the real files; 40 differences await review; load step and migration `9d4b7e2a1c6f` not yet run against PostgreSQL |
 | Legacy-font (Chanakya) text extraction | ⬜ Planned |
 | MinIO object storage | ⬜ Planned |
 | Ingestion workers (Celery) | ⬜ Planned |
@@ -33,9 +34,9 @@ No development machine currently has Docker (a workstation was factory-reset on 
 
 1. `wsl --install`, then install Docker Desktop and run `docker compose up -d`.
 2. Recreate the Keycloak realm, roles, clients and test user (DEVELOPMENT.md §3.3–3.4). Export the realm to `infrastructure/keycloak/realm-export.json` this time, so the next rebuild is one command.
-3. Verify the migrations: `uv run alembic upgrade head`, `uv run alembic downgrade -1`, `uv run alembic upgrade head`.
+3. Verify the migrations (`5c2e8b1f4a7d` and `9d4b7e2a1c6f` have never run against PostgreSQL): `uv run alembic upgrade head`, then `uv run alembic downgrade -2`, then `uv run alembic upgrade head`.
 4. Check `GET /api/v1/health/database` and the other health endpoints.
-5. Run the scripture loader against the database for the first time.
+5. Run the Bhagavad Gita loader for the first time: `uv run python -m ingestion.gita load --dry-run`, check the report, then run it without `--dry-run`. Run it a second time and confirm everything is reported as unchanged.
 
 Remove this section when it is done.
 
@@ -102,7 +103,7 @@ know-your-dharma/
 │   ├── alembic/            # migrations
 │   └── pyproject.toml
 ├── frontend/               # Next.js app (planned)
-├── ingestion/              # extraction / OCR / parsing pipeline (planned)
+├── ingestion/              # parse sources → reviewable JSONL → load into PostgreSQL (Gita loader implemented; OCR planned)
 ├── workers/                # Celery worker entrypoints (planned)
 ├── rag/                    # retrieval + RAG orchestration (planned)
 ├── llm/                    # model provider interface + adapters (planned)
@@ -184,6 +185,7 @@ erDiagram
         uuid id
         int verse_number
         string verse_label
+        string speaker
         string recension
         string reference
         int sort_order
@@ -270,6 +272,17 @@ Properties:
 - **Page-level state.** One bad page cannot fail a whole volume; the document goes to `PARTIALLY_FAILED`.
 - **Provenance.** Every text record points to its document, page, bounding box and extraction run.
 - **Legacy fonts.** Glyph→Unicode mapping tables will live in `ingestion/`, be versioned, and have their own unit tests.
+
+### 6.1 Implemented: structured-source loader
+
+For sources that are already Unicode text (no OCR), ingestion runs in two steps:
+
+1. **Parse** (`python -m ingestion.<scripture> parse`): source files → a JSONL file of records (`ingestion/records.py`) in `data-sources/processed/`. No database needed. The parser cleans the text (`ingestion/text.py`), assigns canonical references, and records its own name, version and the inputs' SHA-256 checksums in the file header.
+   Known encoding errors (a vowel sign after a virama, `श्रृ` for `शृ`, `ृ`+nukta for `ॄ`) are repaired here, and every repair is listed in the header.
+2. **Cross-check** (optional, `python -m ingestion.gita crosscheck`): compare the parsed text with an independent source (GRETIL's BORI text, transliterated by `ingestion/transliterate.py`) and write a review table. Internal only; changes nothing.
+3. **Load** (`python -m ingestion.<scripture> load [--dry-run]`): JSONL → PostgreSQL (`ingestion/load.py`). Rows are matched on natural keys, so re-runs are idempotent. If a stored row differs from the input, the stored values are kept and the difference is written to a load report for review. Rights records are created once and never overwritten.
+
+Verse content for the Gita is stored as `mula` (the Sanskrit verse, normalised) and, where the edition prints one, `speaker_line` (e.g. "अर्जुन उवाच"). `verses.speaker` is the canonical speaker key (`krishna`, `arjuna`, `sanjaya`, `dhritarashtra`): the speaker of the nearest preceding speaker line, so a narrator quoting someone keeps the narrator as speaker.
 
 ---
 

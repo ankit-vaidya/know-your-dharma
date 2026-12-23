@@ -98,7 +98,7 @@ uv run ruff check .
 backend/          FastAPI app (api, core, db, models, schemas, services) + Alembic migrations
 site/             Static public site for knowyourdharma.in (deployed to GitHub Pages from main)
 frontend/         Next.js web app (planned)
-ingestion/        Extraction, OCR and parsing pipeline (planned)
+ingestion/        Source parsers and loaders (Bhagavad Gita implemented; OCR planned)
 workers/          Background workers (planned)
 rag/  llm/        Retrieval, RAG orchestration, model providers (planned)
 evaluation/       Golden datasets and evaluation harness (planned)
