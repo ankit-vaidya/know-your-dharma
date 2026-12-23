@@ -188,6 +188,16 @@ What a survey of a few pages of each file found (PRD §8, §9.2). Extend this ta
 | `gretil/bhgce__u.htm` | — | Unicode IAST (romanised) HTML from [GRETIL](https://gretil.sub.uni-goettingen.de/gretil/1_sanskr/2_epic/mbh/ext/bhgce__u.htm): BORI critical edition, entered by M. Tokunaga, revised by J. Smith. "For reference purposes only" | **Internal cross-check only**: never loaded or shown (PRD §48.1) | 700 verses; one half-verse per line (`Bhg_02.047a`); speaker lines as `Bhg_13.001`. No speaker lines at 1.21, 1.24, 1.28 and 1.47 |
 | `final_geeta.pdf` | 170 | Yes: Chanakya legacy fonts (regular, bold, italic) | Legacy-font mapping table | Gita: 700-verse canonical numbering |
 
+### Known source files
+
+What a survey of a few pages of each file found (PRD §8, §9.2). Extend this table as files are examined.
+
+| File | Pages | Text layer | Extraction path | Numbering notes |
+|---|---|---|---|---|
+| `Mahabharata Volume 1.pdf` (… Volume 6) | 2,256 (Vol. 1) | Yes: Noto Sans Devanagari, but conjuncts extract as Latin characters (`Ȏोक` for श्लोक) | Glyph→Unicode repair table; check that one table fits all six volumes | Southern-recension verses are unnumbered and in parentheses; chapter footers give the count. Hindi translation is often numbered as ranges (`१—३`) |
+| `Valmiki Ramayan Part 1 Gita press.pdf` (and Part 2) | 944 (Part 1) | No: scanned images only | OCR with two-column layout detection; running headers give kāṇḍa and sarga | Plain integer verse numbers; some verses span three lines. Part 2 not yet checked for interpolated sargas |
+| `final_geeta.pdf` | 170 | Yes: Chanakya legacy fonts (regular, bold, italic) | Legacy-font mapping table | Gita: 700-verse canonical numbering |
+
 ---
 
 ## 6. AI/ML Workstation Notes
