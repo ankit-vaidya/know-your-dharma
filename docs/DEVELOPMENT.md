@@ -168,6 +168,7 @@ What a survey of a few pages of each file found (PRD §8, §9.2). Extend this ta
 |---|---|---|---|---|
 | `Mahabharata Volume 1.pdf` (… Volume 6) | 2,256 (Vol. 1) | Yes: Noto Sans Devanagari, but conjuncts extract as Latin characters (`Ȏोक` for श्लोक) | Glyph→Unicode repair table; check that one table fits all six volumes | Southern-recension verses are unnumbered and in parentheses; chapter footers give the count. Hindi translation is often numbered as ranges (`१—३`) |
 | `Valmiki Ramayan Part 1 Gita press.pdf` (and Part 2) | 944 (Part 1) | No: scanned images only | OCR with two-column layout detection; running headers give kāṇḍa and sarga | Plain integer verse numbers; some verses span three lines. Part 2 not yet checked for interpolated sargas |
+| `gita_gita/verse.json`, `gita_gita/chapters.json` | — | Unicode JSON from [github.com/gita/gita](https://github.com/gita/gita) (Unlicense), commits `700c0159` (verse.json, 2022-10-22) and `5e6c3774` (chapters.json, 2021-12-29) | Direct load. Use **only** `verse.json → text` and `chapters.json → chapter_number, name, verses_count`; the translations, transliteration, word meanings and summaries are modern copyrighted works | 701 verses: its 13.1 is the edition-specific extra verse, so its 13.n is canonical `BG.13.(n-1)`. Uses `।।` instead of `॥`, Arabic numerals in verse markers, and sometimes runs the speaker line into the verse |
 | `final_geeta.pdf` | 170 | Yes: Chanakya legacy fonts (regular, bold, italic) | Legacy-font mapping table | Gita: 700-verse canonical numbering |
 
 ---
