@@ -159,6 +159,34 @@ Migrations must be backward-compatible with the previous release: expand → mig
 - Treat everything there as **potentially copyrighted** (PRD §48). Use it for development and evaluation only.
 - One-off investigation scripts live in `scripts/`. Code that graduates to production moves into `ingestion/`, gets tests, and gets a pipeline version.
 - Font binaries extracted for analysis (`*.bin`) are git-ignored. Do not commit them.
+- Parser output goes to `data-sources/processed/` (git-ignored).
+
+### Loading the Bhagavad Gita
+
+Put gita/gita's `verse.json` and `chapters.json` in `data-sources/gita_gita/`, then from the repository root:
+
+```bash
+uv run python -m ingestion.gita parse            # → data-sources/processed/bg_gita_gita.jsonl
+uv run python -m ingestion.gita load --dry-run   # needs PostgreSQL; rolls back
+uv run python -m ingestion.gita load             # commits; report in data-sources/processed/
+uv run python -m ingestion.gita crosscheck       # compare with GRETIL → *.crosscheck-gretil.md
+```
+
+`parse` warns if the input files differ from the ones the parser was checked against, and lists every encoding repair it made in the output header (`encoding_repairs`). `load` never overwrites stored text: differences are listed in the load report.
+
+`crosscheck` needs GRETIL's `bhgce__u.htm` in `data-sources/gretil/`. It writes a Markdown table of every verse whose text differs from GRETIL, ignoring spacing, dandas, avagraha and nasal spelling. Each difference is either a typo in one source or a genuine vulgate-vs-critical-edition reading, and has to be classified by hand. It never changes any text.
+
+### Known source files
+
+What a survey of a few pages of each file found (PRD §8, §9.2). Extend this table as files are examined.
+
+| File | Pages | Text layer | Extraction path | Numbering notes |
+|---|---|---|---|---|
+| `Mahabharata Volume 1.pdf` (… Volume 6) | 2,256 (Vol. 1) | Yes: Noto Sans Devanagari, but conjuncts extract as Latin characters (`Ȏोक` for श्लोक) | Glyph→Unicode repair table; check that one table fits all six volumes | Southern-recension verses are unnumbered and in parentheses; chapter footers give the count. Hindi translation is often numbered as ranges (`१—३`) |
+| `Valmiki Ramayan Part 1 Gita press.pdf` (and Part 2) | 944 (Part 1) | No: scanned images only | OCR with two-column layout detection; running headers give kāṇḍa and sarga | Plain integer verse numbers; some verses span three lines. Part 2 not yet checked for interpolated sargas |
+| `gita_gita/verse.json`, `gita_gita/chapters.json` | — | Unicode JSON from [github.com/gita/gita](https://github.com/gita/gita) (Unlicense), commits `700c0159` (verse.json, 2022-10-22) and `5e6c3774` (chapters.json, 2021-12-29) | Direct load. Use **only** `verse.json → text` and `chapters.json → chapter_number, name, verses_count`; the translations, transliteration, word meanings and summaries are modern copyrighted works | 701 verses: its 13.1 is the edition-specific extra verse, so its 13.n is canonical `BG.13.(n-1)`. Uses `।।` instead of `॥`, Arabic numerals in verse markers, and sometimes runs the speaker line into the verse. Puts 1.28's "अर्जुन उवाच" at the top, where standard editions print it between the halves (the parser attributes 1.28 to Sanjaya). Has typos from the glued lines, e.g. `येचाप्यक्षरमव्यक्तं` for `ये चाप्यक्षरमव्यक्तं` in 12.1, to be caught by the GRETIL cross-check. Encoding errors in 42 verses (i-sign before a conjunct, `श्रृ` for `शृ`, `ृ`+nukta for `ॄ`) are repaired by the parser. After that, 660 of 700 verses match GRETIL; the other 40 are listed by `crosscheck` |
+| `gretil/bhgce__u.htm` | — | Unicode IAST (romanised) HTML from [GRETIL](https://gretil.sub.uni-goettingen.de/gretil/1_sanskr/2_epic/mbh/ext/bhgce__u.htm): BORI critical edition, entered by M. Tokunaga, revised by J. Smith. "For reference purposes only" | **Internal cross-check only**: never loaded or shown (PRD §48.1) | 700 verses; one half-verse per line (`Bhg_02.047a`); speaker lines as `Bhg_13.001`. No speaker lines at 1.21, 1.24, 1.28 and 1.47 |
+| `final_geeta.pdf` | 170 | Yes: Chanakya legacy fonts (regular, bold, italic) | Legacy-font mapping table | Gita: 700-verse canonical numbering |
 
 ### Known source files
 

@@ -22,7 +22,7 @@
 | Version | Date | Summary |
 |---|---|---|
 | 1.0 | 2026-08 | Initial foundation PRD. |
-| 1.2 | 2026-12-21 | Added a fourth extraction path for Unicode fonts with broken glyph mapping (§8). Added verse labels (`5+1`) and recension marking for unnumbered verses (§9.1, §9.2), based on a survey of the Gita Press Mahabharata and Ramayana PDFs. Recorded the Bhagavad Gita canonical numbering (§9.2). |
+| 1.2 | 2026-12-21 | Added a fourth extraction path for Unicode fonts with broken glyph mapping (§8). Added verse labels (`5+1`) and recension marking for unnumbered verses (§9.1, §9.2), based on a survey of the Gita Press Mahabharata and Ramayana PDFs. Recorded the Bhagavad Gita canonical numbering (§9.2). Added licensing guidance per content type (§48.1) and the open question on translation sources, including LLM-generated translations (Q9). |
 | 1.1 | 2026-12-14 | Added sections on content rights, privacy, responsible AI, editorial governance, public web presence, hosting and cost, non-functional requirements, operations, user stories, metrics, positioning, launch plan and open questions (§48–§62). Added a legacy-font extraction path, a canonical reference/concordance spec, review states, and anonymous read access. Aligned the data model with the implemented schema. Replaced LangSmith with self-hosted Langfuse. Moved workstation details to DEVELOPMENT.md. |
 
 ### Requirement Language
@@ -346,7 +346,7 @@ Many Hindi/Sanskrit publications are typeset in **legacy, non-Unicode fonts**. T
 - Have its own test suite of known glyph sequences → expected Unicode
 - Fall back to OCR for any page whose decoded text fails validation (e.g. invalid conjunct sequences, a high rate of unknown glyphs)
 
-All extracted text must be normalised (Unicode NFC, consistent danda/double-danda, nukta and chandrabindu handling) before parsing.
+All extracted text must be normalised (Unicode NFC, consistent danda/double-danda, nukta and chandrabindu handling) before parsing. Encoding errors that are impossible in Sanskrit (for example a vowel sign straight after a virama, or `श्रृ` for `शृ`) are repaired at the same step, and every repair is recorded. Repairs never cover spelling or reading differences, which go to review.
 
 ### OCR pipeline (scanned pages)
 
@@ -470,7 +470,8 @@ Observed in the source PDFs:
 
 - **Gita Press Mahabharata** prints southern-recension (दाक्षिणात्य) verses in parentheses, **without a number**, inside the main sequence. Each chapter's footer gives the count, e.g. "(दाक्षिणात्य अधिक पाठका १ श्लोक मिलाकर कुल २४ श्लोक हैं)": 23 numbered verses plus one unnumbered. Volume 1 alone has about 1,860 of them; the publisher's foreword gives 86,600 northern and 6,584 southern verses overall. These are stored as `<n>+<k>` verses with `recension = dakshinatya`.
 - **Gita Press Valmiki Ramayana** uses plain integer verse numbers within each sarga in the pages checked. Interpolated (प्रक्षिप्त) sargas, if present in the Uttara Kāṇḍa, are a section-level question and still need checking.
-- **Bhagavad Gita**: the canonical numbering is the standard 700-verse scheme. The extra verse some editions print at the start of chapter 13 ("prakṛtiṃ puruṣaṃ caiva…") is edition-specific: it is kept as that edition's content and mapped through the concordance, and never shifts canonical `BG.13.x` numbers.
+- **Bhagavad Gita**: the canonical numbering is the standard 700-verse scheme. The extra verse some editions print at the start of chapter 13 ("prakṛtiṃ puruṣaṃ caiva…") is edition-specific: it is kept as that edition's content and mapped through the concordance, and never shifts canonical `BG.13.x` numbers. It is stored as `BG.13.0+1` (an unnumbered verse before verse 1) with recension `additional`.
+- **Speakers.** Each Gita verse records its speaker (Krishna, Arjuna, Sanjaya, Dhritarashtra), taken from the nearest preceding "… उवाच" line. Verse 1.28 counts as Sanjaya's, because "अर्जुन उवाच" falls between its halves. This gives the traditional totals of 574, 84, 41 and 1.
 
 The concordance for each scripture must be approved by the editorial advisor (§51) before that scripture goes public.
 
@@ -2016,6 +2017,17 @@ This is the foundational capability around which the rest of Know Your Dharma wi
 
 The original Sanskrit text of most scriptures is in the public domain. **Modern translations, commentaries, critical apparatus, editorial arrangement and scanned page images may still be under copyright.** Under India's Copyright Act, 1957, literary works generally stay protected for 60 years after the year of the author's death, or 60 years after publication for anonymous and some institutional works. Each translator and commentator has to be checked separately.
 
+What this means for each kind of content (general guidance, not legal advice; to be confirmed under Q1 and Q3):
+
+| Content | Risk | Rule |
+|---|---|---|
+| Sanskrit mūla text of an ancient work | Low | May come from any accurate source **whose terms of use allow it**. Terms bind independently of copyright: e.g. sanskritdocuments.org forbids use in apps or AI models without written permission, and GRETIL files are often CC BY-NC-SA (non-commercial). |
+| Critical-edition text (e.g. BORI Mahabharata) | Medium | The reconstructed text is editorial work and may be protected. Check per edition. |
+| Modern translations and commentaries | High | Stay `internal_only` unless public domain or licensed. This applies **even if they are never displayed**: storing and embedding them is copying, and RAG answers grounded in them can reproduce them closely. |
+| Page images and publisher typography | High | Not shown unless `page_image_allowed`. |
+
+Not displaying full pages does not remove the risk for translations: what matters is what the user ends up seeing, including generated answers (§48.3).
+
 Publisher names and logos (e.g. Gita Press) must never be used in a way that suggests the publisher endorses the platform.
 
 ## 48.2 Rights registry
@@ -2410,6 +2422,7 @@ Each stage needs explicit go/no-go sign-off, recorded in the decision log (§61)
 | Q6 | Anonymous chat trial quota (0 vs small) | Maintainer | MVP |
 | Q7 | Funding/sustainability model (§53.4) | Maintainer | Public beta |
 | Q8 | Is a cloud LLM acceptable as fallback, given the privacy positioning? | Maintainer | Phase 7 |
+| Q9 | Where do public Hindi and English translations come from? Options: (a) public-domain translations, e.g. K. T. Telang's English Gita (1882); (b) licensed modern translations; (c) our own LLM-generated translations. For (c), known concerns: accuracy of Sanskrit translation, especially with a local model; silently choosing one school's interpretation; the model reproducing memorised copyrighted translations (needs a similarity check); grounding RAG answers in generated text. Safeguards discussed: word-by-word steps before the translation, its own versioned edition with model and prompt recorded, comparison with a public-domain anchor, human review before public display (§51), and the Sanskrit (not the translation) always being what is cited. Needs provenance and review state on `verse_contents` (§51.3). | Maintainer + editorial advisor | Before translations are loaded |
 
 ## Decisions
 
