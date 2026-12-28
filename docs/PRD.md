@@ -2435,6 +2435,7 @@ Each stage needs explicit go/no-go sign-off, recorded in the decision log (§61)
 | 2026-12-14 | Accounts restricted to users aged 18+ until a parental-consent flow exists | DPDP children's data requirements |
 | 2026-12-21 | Unnumbered verses get the label `<n>+<k>` (e.g. `MBH.1.9.5+1`) and record their recension | Gita Press Mahabharata prints southern-recension verses without numbers; `a`/`b` and `*` already mean other things in Indology (§9.1–9.2) |
 | 2026-12-21 | Bhagavad Gita canonical numbering is the 700-verse scheme; the extra verse at the start of chapter 13 in some editions is edition-specific | Keeps `BG.13.x` stable across editions (§9.2) |
+| 2026-12-24 | Text corrections (e.g. typos found by the GRETIL cross-check) are made only through the database review workflow (§51.2: `content_revisions`, review tasks, approval), with no interim corrections file | A file would be thrown away once the workflow exists; corrections need the history and approval the workflow gives |
 
 ---
 
