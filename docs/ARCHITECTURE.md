@@ -16,8 +16,8 @@ The PRD defines *what* the platform must do and *why*. This document describes *
 | FastAPI backend skeleton, health endpoints | ✅ Implemented |
 | Keycloak OIDC token validation, `/auth/me`, realm-role RBAC dependency | ✅ Implemented |
 | Scripture data model + Alembic migrations | ✅ Implemented |
-| Canonical references (`services/references.py`), verse labels, edition rights table | 🟡 Code and unit tests done; migration `5c2e8b1f4a7d` not yet run against PostgreSQL |
-| Bhagavad Gita Sanskrit loader (`ingestion/gita`, gita/gita source), verse speakers, GRETIL cross-check | 🟡 Parse step and cross-check done and tested on the real files; 40 differences await review; load step and migration `9d4b7e2a1c6f` not yet run against PostgreSQL |
+| Canonical references (`services/references.py`), verse labels, edition rights table | ✅ Implemented |
+| Bhagavad Gita Sanskrit loader (`ingestion/gita`, gita/gita source), verse speakers, GRETIL cross-check | ✅ Implemented: 700 verses (+ BG.13.0+1) loaded. 🟡 40 cross-check differences await review |
 | Legacy-font (Chanakya) text extraction | ⬜ Planned |
 | MinIO object storage | ⬜ Planned |
 | Ingestion workers (Celery) | ⬜ Planned |
@@ -27,18 +27,6 @@ The PRD defines *what* the platform must do and *why*. This document describes *
 | Next.js frontend | ⬜ Planned |
 | Observability stack | ⬜ Planned |
 | Production deployment | ⬜ Planned |
-
-### Pending environment work
-
-No development machine currently has Docker (a workstation was factory-reset on 2026-12). Until it is reinstalled, work continues on code that needs no running services. Do these once Docker Desktop (WSL2 backend) is back, following [DEVELOPMENT.md](DEVELOPMENT.md) §3:
-
-1. `wsl --install`, then install Docker Desktop and run `docker compose up -d`.
-2. Recreate the Keycloak realm, roles, clients and test user (DEVELOPMENT.md §3.3–3.4). Export the realm to `infrastructure/keycloak/realm-export.json` this time, so the next rebuild is one command.
-3. Verify the migrations (`5c2e8b1f4a7d` and `9d4b7e2a1c6f` have never run against PostgreSQL): `uv run alembic upgrade head`, then `uv run alembic downgrade -2`, then `uv run alembic upgrade head`.
-4. Check `GET /api/v1/health/database` and the other health endpoints.
-5. Run the Bhagavad Gita loader for the first time: `uv run python -m ingestion.gita load --dry-run`, check the report, then run it without `--dry-run`. Run it a second time and confirm everything is reported as unchanged.
-
-Remove this section when it is done.
 
 ---
 

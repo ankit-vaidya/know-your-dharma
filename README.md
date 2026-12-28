@@ -83,7 +83,7 @@ uv run uvicorn backend.app.main:app --reload --port 8000
 curl http://localhost:8000/api/v1/health
 ```
 
-The one-time Keycloak database and realm setup, along with tests, migrations and troubleshooting, is covered in **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**.
+Keycloak's database and realm are created automatically on first start; you only create a test user. That, along with tests, migrations and troubleshooting, is covered in **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**.
 
 ### Run tests
 

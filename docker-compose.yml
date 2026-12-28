@@ -12,12 +12,17 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # Used only by infrastructure/postgres/init on first start (empty volume).
+      KEYCLOAK_DB_NAME: ${KEYCLOAK_DB_NAME}
+      KEYCLOAK_DB_USER: ${KEYCLOAK_DB_USER}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
 
     ports:
       - "127.0.0.1:5433:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
 
     healthcheck:
       test:
@@ -103,12 +108,19 @@ services:
     container_name: kyd-keycloak
     restart: unless-stopped
 
+    # --import-realm creates the know-your-dharma realm from
+    # infrastructure/keycloak/realm-export.json on first start. An existing realm
+    # is left untouched, so changes made in the admin console are not overwritten.
     command:
       - start-dev
+      - --import-realm
+
+    volumes:
+      - ./infrastructure/keycloak:/opt/keycloak/data/import:ro
 
     environment:
       KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_URL: jdbc:postgresql://postgres:5432/${KEYCLOAK_DB_NAME}
       KC_DB_USERNAME: ${KEYCLOAK_DB_USER}
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
 

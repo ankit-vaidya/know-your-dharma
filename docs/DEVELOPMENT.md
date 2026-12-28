@@ -58,36 +58,33 @@ docker compose ps           # postgres and redis should become "healthy"
 | Qdrant | `http://127.0.0.1:6333` (dashboard at `/dashboard`) |
 | Keycloak | `http://127.0.0.1:8080` (health/management on `:9000`) |
 
-### 3.3 Create the Keycloak database (one time)
+### 3.3 Keycloak database (automatic)
 
-Keycloak stores its data in a separate `keycloak` database on the same PostgreSQL instance. Create it once, after PostgreSQL is healthy, using the values from your `.env`:
+Keycloak stores its data in a separate database on the same PostgreSQL instance. On the **first start with an empty PostgreSQL volume**, `infrastructure/postgres/init/10-keycloak-database.sh` creates it, using `KEYCLOAK_DB_NAME`, `KEYCLOAK_DB_USER` and `KEYCLOAK_DB_PASSWORD` from `.env`.
+
+The script does not run on an existing volume. If your volume predates it and Keycloak keeps restarting with database errors, create the database once by hand:
 
 ```bash
 docker exec -it kyd-postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   -c "CREATE USER keycloak_user WITH PASSWORD '<KEYCLOAK_DB_PASSWORD>';" \
   -c "CREATE DATABASE keycloak OWNER keycloak_user;"
-
 docker compose restart keycloak
 ```
 
-(Use the same names as `KEYCLOAK_DB_USER` / `KEYCLOAK_DB_PASSWORD` in `.env`.)
+### 3.4 Keycloak realm (automatic, except your test user)
 
-### 3.4 Configure Keycloak (one time)
+Keycloak starts with `--import-realm` and creates the **`know-your-dharma`** realm from [`infrastructure/keycloak/realm-export.json`](../infrastructure/keycloak/realm-export.json):
 
-Log in to `http://localhost:8080` with the bootstrap admin credentials from `.env`, then:
+- Realm roles `super_admin`, `admin`, `content_manager`, `reviewer`, `user`; `user` is a default role.
+- **`kyd-web`**: public client, standard flow with PKCE (S256), no password grant, redirect URIs `http://localhost:3000/*`.
+- **`kyd-api`**: bearer-only; the token audience. `kyd-web` has an audience mapper, so access tokens carry `aud: kyd-api`, plus the `email` claim the API requires.
+- Brute-force detection, 5-minute access tokens, refresh-token rotation, a 12-character password policy. Self-registration and email verification are off until SMTP is set up. **MFA for privileged roles (SECURITY.md) is not configured yet** and is required before the first public release.
 
-1. Create the realm **`know-your-dharma`**.
-2. Create the realm roles **`super_admin`, `admin`, `content_manager`, `reviewer`, `user`**. Make `user` a default role.
-3. Create the clients:
-   - **`kyd-web`**: public client, Standard flow with **PKCE (S256)**, redirect URIs `http://localhost:3000/*`, web origins `http://localhost:3000`.
-   - **`kyd-api`**: the API audience (bearer-only / no login flows).
-4. Add an **Audience** protocol mapper to `kyd-web` (or a client scope) that includes `kyd-api`, so access tokens carry `aud: kyd-api`. The API rejects tokens without it.
-5. Make sure the `email` claim is in the access token. The API requires it.
-6. Create a test user, set its password, and assign roles.
+What you still do by hand: log in to `http://localhost:8080` with the bootstrap admin credentials from `.env`, open the `know-your-dharma` realm, create a test user with a password, and assign roles. Users are not in the file, so no passwords are in git.
 
-To get a token for manual testing, run `python scripts/test_oidc.py`. It runs a PKCE login in the browser against `kyd-web`.
+The import only creates a realm that does not exist yet; an existing realm is never overwritten. To change the realm configuration, edit `realm-export.json` **and** make the same change in the admin console (or delete the realm and restart Keycloak to re-import it).
 
-> Exporting the realm to `infrastructure/keycloak/realm-export.json` and importing it automatically is planned, so this section can become a single command.
+To get a token for manual testing, run `uv run python scripts/test_oidc.py`. It runs a PKCE login in the browser against `kyd-web`.
 
 ### 3.5 Python environment and backend
 
